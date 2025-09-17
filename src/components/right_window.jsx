@@ -26,7 +26,7 @@ import {
 } from "@ant-design/icons";
 import { useMatches, useNavigate, useSearchParams } from "react-router";
 import SkillsGraph from "./skills_graph";
-// import { ClockCircleOutlined, CheckCircleOutlined, CaretRightOutlined } from '@ant-design/icons';
+
 const { useToken } = theme;
 
 export const TasksList = () => {
@@ -58,7 +58,7 @@ export const TasksList = () => {
         style={{
           whiteSpace: "normal",
           wordWrap: "break-word",
-          fontSize: "0.9em", // Уменьшаем размер текста
+          fontSize: "0.9em",
         }}
       >
         {parts.map((part, index) =>
@@ -69,7 +69,7 @@ export const TasksList = () => {
                 display: "inline",
                 wordBreak: "break-word",
                 hyphens: "auto",
-                fontSize: "inherit", // Наследуем уменьшенный размер
+                fontSize: "inherit",
               }}
             >
               "{part}"
@@ -87,7 +87,7 @@ export const TasksList = () => {
     background: token.colorFillAlter,
     borderRadius: token.borderRadiusLG,
     border: "none",
-    fontSize: token.fontSizeLG, // Убрали +2, чтобы сделать текст меньше
+    fontSize: token.fontSizeLG,
   };
 
   const getTaskItems = () => {
@@ -98,7 +98,7 @@ export const TasksList = () => {
           {item.is_completed ? (
             <CheckCircleOutlined style={{ color: "#52c41a" }} />
           ) : (
-            <ClockCircleOutlined style={{ color: "#d9d9d9" }} /> // Серая иконка часов
+            <ClockCircleOutlined style={{ color: "#d9d9d9" }} />
           )}
           {renderQuotedText(item.task.task_name)}
           <span
@@ -140,7 +140,7 @@ export const TasksList = () => {
         )}
         style={{
           background: token.colorBgContainer,
-          fontSize: "0.9em", // Уменьшаем базовый размер для Collapse
+          fontSize: "0.9em",
         }}
         items={getTaskItems()}
       />
@@ -148,7 +148,6 @@ export const TasksList = () => {
   );
 };
 
-// Функция для преобразования типа ошибки в текст
 const getMistakeTypeText = (type) => {
   switch (type) {
     case 1:
@@ -171,7 +170,6 @@ export const MistakesList = () => {
   const { token } = useToken();
 
   const [searchParams] = useSearchParams();
-
   const task = searchParams.get("task_id__in");
   const auth_token = searchParams.get("auth_token");
 
@@ -179,12 +177,10 @@ export const MistakesList = () => {
     const loadData = async () => {
       try {
         setLoading(true);
-        debugger;
         await Promise.all([
           getMistakes(task, setMistakes, auth_token),
           getTaskUsers(TASK_OBJECT_KB, setTaskUsers, auth_token),
         ]);
-        debugger;
       } catch (error) {
         message.error(error.message);
       } finally {
@@ -234,27 +230,22 @@ export const MistakesList = () => {
   };
 
   const getMistakeItems = () => {
-    // Сортируем ошибки: сначала невыполненные (красные), затем выполненные (зеленые)
-    const sortedMistakes = [...mistakes].sort((a, b) => {
-      const aCompleted = isTaskCompleted(a.task.id);
-      const bCompleted = isTaskCompleted(b.task.id);
-      return aCompleted === bCompleted ? 0 : aCompleted ? 1 : -1;
-    });
+    // Фильтруем ошибки, оставляя только те, которые связаны с невыполненными заданиями
+    const filteredMistakes = mistakes.filter(mistake => !isTaskCompleted(mistake.task.id));
 
-    return sortedMistakes.map((mistake) => {
+    if (filteredMistakes.length === 0) {
+      return null; // Вернем null, чтобы показать специальное сообщение
+    }
+
+    return filteredMistakes.map((mistake) => {
       const isActive = activeKeys.includes(mistake.id.toString());
-      const completed = isTaskCompleted(mistake.task.id);
       const mistakeTypeText = getMistakeTypeText(mistake.mistake_type);
 
       return {
         key: mistake.id.toString(),
         label: (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {completed ? (
-              <CheckCircleOutlined style={{ color: "#52c41a" }} />
-            ) : (
-              <CloseCircleOutlined style={{ color: "#ff4d4f" }} />
-            )}
+            <CloseCircleOutlined style={{ color: "#ff4d4f" }} />
             {`Ошибка: ${mistake.task.task_name}`}
           </div>
         ),
@@ -299,10 +290,13 @@ export const MistakesList = () => {
     );
   }
 
-  if (mistakes.length === 0) {
+  const mistakeItems = getMistakeItems();
+  const hasMistakes = mistakeItems && mistakeItems.length > 0;
+
+  if (!hasMistakes) {
     return (
       <div style={{ padding: "24px", textAlign: "center" }}>
-        Нет данных об ошибках
+        Задание выполнено верно
       </div>
     );
   }
@@ -316,12 +310,13 @@ export const MistakesList = () => {
           <CaretRightOutlined rotate={isActive ? 90 : 0} />
         )}
         style={{ background: token.colorBgContainer }}
-        items={getMistakeItems()}
+        items={mistakeItems}
         onChange={(keys) => setActiveKeys(keys)}
       />
     </div>
   );
 };
+
 export const Window = () => {
   const matches = useMatches();
   const pathname = (matches[0]?.pathname || "tasks").replace("/", "");
@@ -345,7 +340,6 @@ export const Window = () => {
       children: <SkillsGraph />,
     }
   ];
-  debugger;
 
   useEffect(() => {
     if (!searchParams.has("auth_token")) {
